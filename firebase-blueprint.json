@@ -1,0 +1,47 @@
+{
+  "entities": {
+    "Clinic": {
+      "title": "Clinic",
+      "description": "An OPD clinic room",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "urduName": { "type": "string" },
+        "roomNumber": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "status": { "type": "string", "enum": ["available", "busy", "on-break"] },
+        "currentNumber": { "type": "number" },
+        "lastUpdated": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "roomNumber"]
+    },
+    "Token": {
+      "title": "Token",
+      "description": "A patient's queue token",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "clinicId": { "type": "string" },
+        "tokenNumber": { "type": "number" },
+        "patientName": { "type": "string" },
+        "patientPhone": { "type": "string" },
+        "status": { "type": "string", "enum": ["waiting", "called", "absent", "finished", "priority"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "calledAt": { "type": "string", "format": "date-time" },
+        "priority": { "type": "boolean" }
+      },
+      "required": ["id", "clinicId", "tokenNumber", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/clinics/{clinicId}": {
+      "schema": "Clinic",
+      "description": "Clinic metadata and status"
+    },
+    "/clinics/{clinicId}/tokens/{tokenId}": {
+      "schema": "Token",
+      "description": "Queue tokens for a specific clinic"
+    }
+  }
+}

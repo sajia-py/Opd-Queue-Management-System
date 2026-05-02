@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 3. Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Schema Validation Helpers
+    function isValidClinic(data) {
+      return data.name is string && data.name.size() <= 100 &&
+             data.roomNumber is string && data.roomNumber.size() <= 20 &&
+             (data.status == null || data.status in ['available', 'busy', 'break']);
+    }
+
+    function isValidToken(data) {
+      return data.clinicId is string &&
+             data.tokenNumber is number &&
+             data.patientName is string && data.patientName.size() <= 100 &&
+             data.status in ['waiting', 'called', 'absent', 'finished', 'priority'];
+    }
+
+    // 4. Clinics
+    match /clinics/{clinicId} {
+      allow read: if true; // Public can see clinic status
+      
+      // Allow updates for clinic status (Doctor Portal)
+      allow update: if isValidClinic(incoming());
+      
+      // Allow creation for seeding (App initialization)
+      allow create: if isValidClinic(incoming());
+
+      // 5. Tokens
+      match /tokens/{tokenId} {
+        allow read: if true; // Public tracker
+
+        allow create: if isValidToken(incoming()) && 
+                        incoming().createdAt == request.time;
+        
+        allow update: if isValidToken(incoming()) && (
+           // Doctors/Receptionists can change status
+           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'calledAt', 'priority', 'lastUpdated']) ||
+           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'patientName', 'patientPhone', 'lastUpdated'])
+        );
+
+        allow delete: if false;
+      }
+    }
+    
+    // Admin check helper (placeholder for expansion)
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+  }
+}
